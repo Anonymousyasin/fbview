@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FB Session</string>
+    <string name="cookie_hint">c_user=1000...; xs=...; datr=...; sb=...</string>
+    <string name="load_session">load session</string>
+    <string name="clear_session">clear</string>
+    <string name="session">session</string>
+    <string name="status_ready">waiting for a cookie</string>
+</resources>
