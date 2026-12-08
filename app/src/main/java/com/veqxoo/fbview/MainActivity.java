@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private View editorRule;
 
     private final List<String[]> cookies = new ArrayList<>();
+    private boolean pendingSession = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -84,11 +85,17 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 String lower = url == null ? "" : url.toLowerCase();
-                if (lower.contains("/login") || lower.contains("checkpoint") || lower.contains("two_step")) {
-                    setStatus("cookie rejected · session needs verification", true);
-                } else if (lower.startsWith("https://mbasic.facebook.com") || lower.startsWith("https://www.facebook.com")
-                        || lower.startsWith("https://m.facebook.com")) {
+                boolean login = lower.contains("/login") || lower.contains("checkpoint") || lower.contains("two_step");
+                if (login) {
+                    if (pendingSession) {
+                        setStatus("cookie rejected · session needs verification", true);
+                    }
+                    pendingSession = false;
+                } else if (pendingSession && (lower.startsWith("https://mbasic.facebook.com")
+                        || lower.startsWith("https://www.facebook.com")
+                        || lower.startsWith("https://m.facebook.com"))) {
                     setStatus("session loaded", false);
+                    pendingSession = false;
                 }
             }
 
@@ -165,6 +172,7 @@ public class MainActivity extends Activity {
 
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_COOKIE, raw).apply();
         setStatus("loading uid " + userId, false);
+        pendingSession = true;
         web.stopLoading();
         web.clearHistory();
         web.loadUrl(HOME);
