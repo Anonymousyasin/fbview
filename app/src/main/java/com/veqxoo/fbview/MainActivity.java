@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
@@ -18,7 +20,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -29,9 +30,19 @@ import java.util.List;
 
 public class MainActivity extends Activity {
 
-    private static final String HOME = "https://mbasic.facebook.com/";
+    private static final String HOME = "https://www.facebook.com/";
     private static final String PREFS = "fbview";
     private static final String KEY_COOKIE = "cookie";
+    private static final String[] HOSTS = {
+            "https://www.facebook.com",
+            "https://m.facebook.com",
+            "https://mbasic.facebook.com",
+            "https://web.facebook.com"
+    };
+    private static final String[] MESSENGER_HOSTS = {
+            "https://www.messenger.com",
+            "https://m.messenger.com"
+    };
 
     private WebView web;
     private EditText cookieInput;
@@ -85,8 +96,12 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 String lower = url == null ? "" : url.toLowerCase();
+                boolean confirm = lower.contains("confirmemail") || lower.contains("confirm_email");
                 boolean login = lower.contains("/login") || lower.contains("checkpoint") || lower.contains("two_step");
-                if (login) {
+                if (confirm) {
+                    setStatus("email confirmation required", true);
+                    pendingSession = false;
+                } else if (login) {
                     if (pendingSession) {
                         setStatus("cookie rejected · session needs verification", true);
                     }
@@ -114,9 +129,11 @@ public class MainActivity extends Activity {
         findViewById(R.id.clearButton).setOnClickListener(v -> clearSession());
         findViewById(R.id.sessionToggle).setOnClickListener(v -> toggleEditor());
 
-        manager.setCookie(HOME, "locale=en_US; Path=/; Secure");
-        manager.flush();
-        web.loadUrl(HOME);
+        if (!cookieInput.getText().toString().trim().isEmpty()) {
+            applyAndLoad();
+        } else {
+            setStatus("paste a cookie", false);
+        }
     }
 
     private void toggleEditor() {
@@ -149,33 +166,47 @@ public class MainActivity extends Activity {
 
         String userId = "";
         boolean hasXs = false;
-        CookieManager manager = CookieManager.getInstance();
         for (String[] pair : parsed) {
-            String name = pair[0];
-            String value = pair[1];
-            if (name.equals("c_user")) {
-                userId = value;
+            if (pair[0].equals("c_user")) {
+                userId = pair[1];
             }
-            if (name.equals("xs")) {
+            if (pair[0].equals("xs")) {
                 hasXs = true;
             }
-            String domain = pair.length > 2 ? pair[2] : ".facebook.com";
-            manager.setCookie("https://www.facebook.com",
-                    name + "=" + value + "; Domain=" + domain + "; Path=/; Secure; HttpOnly; SameSite=None");
         }
-        manager.flush();
-
         if (userId.isEmpty() || !hasXs) {
             setStatus("need c_user and xs", true);
             return;
         }
 
+        final String uid = userId;
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_COOKIE, raw).apply();
-        setStatus("loading uid " + userId, false);
-        pendingSession = true;
-        web.stopLoading();
-        web.clearHistory();
-        web.loadUrl(HOME);
+        CookieManager manager = CookieManager.getInstance();
+        manager.removeAllCookies(removed -> {
+            manager.flush();
+            for (String[] pair : parsed) {
+                String name = pair[0];
+                String value = pair[1];
+                String domain = pair.length > 2 ? pair[2] : ".facebook.com";
+                String[] targets = domain.contains("messenger.com") ? MESSENGER_HOSTS : HOSTS;
+                for (String host : targets) {
+                    manager.setCookie(host, name + "=" + value + "; Path=/; Secure");
+                }
+            }
+            manager.flush();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                String jar = manager.getCookie("https://www.facebook.com");
+                if (jar == null || !jar.contains("c_user=")) {
+                    setStatus("webview refused the cookie", true);
+                    return;
+                }
+                setStatus("loading uid " + uid, false);
+                pendingSession = true;
+                web.stopLoading();
+                web.clearHistory();
+                web.loadUrl(HOME);
+            }, 350);
+        });
     }
 
     private void clearSession() {

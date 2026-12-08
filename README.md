@@ -30,7 +30,9 @@ Debug APK path: `app/build/outputs/apk/debug/app-debug.apk`.
 3. Tap `load session`.
 
 If Facebook answers with a login or checkpoint page the cookie is stale or the
-account needs verification. `clear` wipes the WebView jar and stored header.
+account needs verification. A `confirmemail` redirect means the account itself is
+unconfirmed — Facebook is asking for the emailed code, not rejecting the app.
+`clear` wipes the WebView jar and stored header.
 
 `session` hides the editor to give the page full height; tap it again to reopen.
 
