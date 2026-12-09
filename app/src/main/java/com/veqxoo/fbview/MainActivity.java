@@ -174,7 +174,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isMainFrame()) {
+                if (request.isForMainFrame()) {
                     setStatus("network error · " + error.getDescription(), true);
                 }
             }
