@@ -50,6 +50,7 @@ public final class AutoCreator {
     private long startedAt = 0;
     private int otpAttempts = 0;
     private int steps = 0;
+    private int gateTries = 0;
     private boolean triedMbasic = false;
     private boolean waitingFinish = false;
 
@@ -72,6 +73,7 @@ public final class AutoCreator {
         this.box = null;
         this.otpAttempts = 0;
         this.steps = 0;
+        this.gateTries = 0;
         this.triedMbasic = false;
         this.startedAt = System.currentTimeMillis();
         stage("creating temp mail...", false);
@@ -129,7 +131,7 @@ public final class AutoCreator {
                 case LOADING:
                     if (lower.contains("/reg") || lower.contains("r.php")
                             || lower.contains("signup") || lower.contains("register")) {
-                        fillForm();
+                        beginPage();
                     } else {
                         checkState();
                     }
@@ -142,6 +144,38 @@ public final class AutoCreator {
                     break;
             }
         }, 700);
+    }
+
+    private void beginPage() {
+        web.evaluateJavascript(PROBE_JS, value -> {
+            if (!alive.get()) {
+                return;
+            }
+            JSONObject probe = parse(value);
+            if (probe.optBoolean("getStarted", false)) {
+                openGate();
+                return;
+            }
+            fillForm();
+        });
+    }
+
+    private void openGate() {
+        if (gateTries >= 3) {
+            fail("signup gate stuck");
+            return;
+        }
+        gateTries++;
+        stage("opening signup " + gateTries, false);
+        web.evaluateJavascript(CLICK_GET_STARTED_JS, ignored -> {
+            waitingFinish = true;
+            main.postDelayed(() -> {
+                if (alive.get()) {
+                    waitingFinish = false;
+                    checkState();
+                }
+            }, 3500);
+        });
     }
 
     private void fillForm() {
@@ -164,7 +198,7 @@ public final class AutoCreator {
                 return;
             }
             if (!anyFilled) {
-                fail("form fields missing: " + missing);
+                fail("signup form unavailable: " + missing);
                 return;
             }
             web.evaluateJavascript(SELECT_DOB_JS(identity), dobValue -> {
@@ -247,16 +281,7 @@ public final class AutoCreator {
                 return;
             }
             if (probe.optBoolean("getStarted", false)) {
-                stage("opening signup", false);
-                web.evaluateJavascript(CLICK_GET_STARTED_JS, ignored -> {
-                    waitingFinish = true;
-                    main.postDelayed(() -> {
-                        if (alive.get() && state == State.SUBMITTED) {
-                            waitingFinish = false;
-                            checkState();
-                        }
-                    }, 3500);
-                });
+                openGate();
                 return;
             }
             if (state == State.SUBMITTED) {
