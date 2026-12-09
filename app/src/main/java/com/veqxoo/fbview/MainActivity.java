@@ -54,6 +54,9 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
     private static final String KEY_SEX = "auto_sex";
     private static final String KEY_LANGUAGE = "auto_language";
     private static final String KEY_RANDOM = "auto_random";
+    private static final String DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     private WebView web;
     private EditText cookieInput;
@@ -82,6 +85,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
     private TextView autoStatusChip;
 
     private AutoCreator autoCreator;
+    private String mobileUa = "";
     private String sex = "1";
     private boolean autoRandom = false;
 
@@ -409,6 +413,8 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
         jar.removeAllCookies(removed -> {
             jar.flush();
             web.clearCache(true);
+            mobileUa = web.getSettings().getUserAgentString();
+            web.getSettings().setUserAgentString(DESKTOP_UA);
             autoCreator.start(web, id, this);
         });
     }
@@ -436,6 +442,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
 
     @Override
     public void onLanded() {
+        restoreUa();
         autoStatusChip.setText("done");
         exportCookies();
         String completed = mergeCookies(
@@ -451,8 +458,15 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
 
     @Override
     public void onFailed(String reason) {
+        restoreUa();
         autoStatusChip.setText(reason.length() > 28 ? reason.substring(0, 28) : reason);
         setStatus(reason, true);
+    }
+
+    private void restoreUa() {
+        if (!mobileUa.isEmpty()) {
+            web.getSettings().setUserAgentString(mobileUa);
+        }
     }
 
     // ---------- existing webview plumbing ----------

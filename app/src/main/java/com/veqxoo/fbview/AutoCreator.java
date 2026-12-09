@@ -193,7 +193,7 @@ public final class AutoCreator {
         }
         String url;
         if (gateTries == 2) {
-            url = MBASIC_URL;
+            url = MBASIC_URL + "?locale=" + identity.locale();
         } else if (gateTries == 3) {
             url = "https://m.facebook.com/reg/";
         } else {
@@ -221,7 +221,7 @@ public final class AutoCreator {
                 state = State.LOADING;
                 waitingFinish = true;
                 stage("retrying on mbasic", false);
-                web.loadUrl(MBASIC_URL);
+                web.loadUrl(MBASIC_URL + "?locale=" + identity.locale());
                 return;
             }
             if (!anyFilled) {
