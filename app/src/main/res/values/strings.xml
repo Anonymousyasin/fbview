@@ -5,5 +5,32 @@
     <string name="load_session">load session</string>
     <string name="clear_session">clear</string>
     <string name="session">session</string>
+    <string name="reload">reload</string>
+    <string name="export">export</string>
     <string name="status_ready">waiting for a cookie</string>
+
+    <string name="auto_new">Auto New</string>
+    <string name="auto_idle">idle</string>
+    <string name="auto_subtitle">Your sign-up details</string>
+    <string name="auto_random">Random</string>
+    <string name="auto_random_off">Auto Random on Auto New: Off (Manual)</string>
+    <string name="auto_random_on">Auto Random on Auto New: On (Random)</string>
+    <string name="auto_name">NAME</string>
+    <string name="auto_first">First name</string>
+    <string name="auto_last">Surname</string>
+    <string name="auto_email">TEMP MAIL</string>
+    <string name="auto_email_pending">generated when the run starts</string>
+    <string name="auto_password">PASSWORD</string>
+    <string name="auto_dob">DATE OF BIRTH</string>
+    <string name="auto_day">Day</string>
+    <string name="auto_month">Month</string>
+    <string name="auto_year">Year</string>
+    <string name="auto_gender">GENDER</string>
+    <string name="auto_male">Male</string>
+    <string name="auto_female">Female</string>
+    <string name="auto_language">FACEBOOK LANGUAGE</string>
+    <string name="auto_language_default">English (default)</string>
+    <string name="auto_stage_idle">idle · no run yet</string>
+    <string name="auto_cancel">Cancel</string>
+    <string name="auto_start">Save</string>
 </resources>
