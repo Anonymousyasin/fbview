@@ -313,7 +313,11 @@ public final class AutoCreator {
             }
             if (state == State.SUBMITTED) {
                 boolean hasForm = probe.optBoolean("form", false);
-                if (hasForm && steps < 6) {
+                if (hasForm) {
+                    if (steps >= 6) {
+                        fail("form stuck · fields not accepted");
+                        return;
+                    }
                     steps++;
                     stage("next step " + steps, false);
                     fillForm();
@@ -458,18 +462,59 @@ public final class AutoCreator {
                 + "let password = findFirst(['input[autocomplete=\"new-password\"]','input[name=\"reg_passwd__\"]','input[type=\"password\"]']);"
                 + "if (!password) password = [...document.querySelectorAll('input[type=\"password\"]')].find(usable) || null;"
                 + "if (password) { if (setValue(password, payload.password)) result.filled.push('password'); else result.missing.push('password'); } else result.missing.push('password');"
+                + "if (result.missing.includes('first') || result.missing.includes('last')) {"
+                + "const textish = [...document.querySelectorAll('input')].filter((e) => usable(e) && (e.getAttribute('type') || 'text').toLowerCase() === 'text' && !(e.value || '').trim());"
+                + "if (result.missing.includes('first') && textish.length) { if (setValue(textish[0], payload.first)) result.filled.push('first'); }"
+                + "if (result.missing.includes('last')) { const rest = textish.filter((e) => !(e.value || '').trim()); if (rest.length) { if (setValue(rest[0], payload.last)) result.filled.push('last'); } }"
+                + "}"
                 + "return JSON.stringify(result);})()";
     }
 
     private static String SELECT_DOB_JS(AutoIdentity id) {
-        return "(() => {const values = {month:" + js(id.month) + ",day:" + js(id.day)
-                + ",year:" + js(id.year) + "};"
-                + "const set = (name, value) => {const el = document.querySelector('select[name=\"' + name + '\"]');"
-                + "if (!el) return false; el.value = String(value);"
-                + "el.dispatchEvent(new Event('input', {bubbles:true}));"
-                + "el.dispatchEvent(new Event('change', {bubbles:true}));"
-                + "return el.value === String(value);};"
-                + "return JSON.stringify({month: set('birthday_month', values.month), day: set('birthday_day', values.day), year: set('birthday_year', values.year)});})()";
+        return "(() => {"
+                + "const id = {day:" + js(id.day) + ",month:" + js(id.month) + ",year:" + js(id.year) + ",sex:" + js(id.sex) + "};"
+                + "const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);"
+                + "const fire = (el) => {el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));};"
+                + "const setter = (el, value) => {const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');"
+                + "if (desc && desc.set) desc.set.call(el, value); else el.value = value; fire(el); return el.value === value;};"
+                + "const out = {day:false, month:false, year:false, sex:false};"
+                + "const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];"
+                + "const female = /female|fem|mujer|mulher|femme|frau|donna|kobieta|жен|kadın|nữ|หญิง|女性|여성|মহিলা|wanita|perempuan|femenino|feminino/i;"
+                + "const male = /male|masc|hombre|homen|homme|mann|uomo|mężczy|муж|erkek|nam|ชาย|男性|남성|পুরুষ|pria|laki|masculino/i;"
+                + "const pickByText = (el, wanted) => {const opts = [...el.options];"
+                + "let hit = opts.find((o) => (o.textContent || '').trim() === wanted);"
+                + "if (!hit) hit = opts.find((o) => (o.textContent || '').trim().toLowerCase().startsWith(wanted.toLowerCase()));"
+                + "if (hit) return setter(el, hit.value); return false;};"
+                + "for (const el of [...document.querySelectorAll('select')].filter(vis)) {"
+                + "const opts = [...el.options].map((o) => (o.textContent || '').trim());"
+                + "const vals = [...el.options].map((o) => o.value);"
+                + "const count = opts.length;"
+                + "const yearLike = opts.filter((t) => /^(19|20)\\d{2}$/.test(t)).length;"
+                + "if (!out.year && (yearLike > 10 || vals.includes(id.year) || opts.some((t) => t.includes(id.year)))) {out.year = pickByText(el, id.year) || setter(el, id.year); continue;}"
+                + "if (!out.month && (count === 12 || count === 13) && !opts.some((t) => /^\\d{1,2}$/.test(t))) {"
+                + "const name = months[(parseInt(id.month, 10) || 1) - 1];"
+                + "const idx = count - 12 + ((parseInt(id.month, 10) || 1) - 1);"
+                + "out.month = pickByText(el, name) || pickByText(el, name.slice(0, 3)) || setter(el, vals[idx]);"
+                + "continue;}"
+                + "if (!out.day && count >= 28 && count <= 32) {"
+                + "const day = parseInt(id.day, 10) || 1;"
+                + "out.day = pickByText(el, String(day)) || setter(el, opts.length > 31 ? String(day) : String(day - 1));"
+                + "continue;}"
+                + "if (!out.sex && count <= 4) {"
+                + "const wantF = id.sex === '1';"
+                + "let idx = -1;"
+                + "opts.forEach((t, i) => {if ((wantF && female.test(t)) || (!wantF && male.test(t))) idx = i;});"
+                + "if (idx < 0 && count >= 3) idx = wantF ? 1 : 2;"
+                + "if (idx < 0) idx = wantF ? 0 : 1;"
+                + "if (opts[idx]) out.sex = setter(el, vals[idx]);"
+                + "}}"
+                + "const sexValue = id.sex;"
+                + "const radio = document.querySelector('input[name=\"sex\"][value=\"' + sexValue + '\"]');"
+                + "if (radio && !radio.checked) { radio.click(); out.sex = true; }"
+                + "if (!out.sex) {const label = sexValue === '1' ? 'Female' : 'Male';"
+                + "const hit = [...document.querySelectorAll('label, span')].find((e) => vis(e) && (e.innerText || '').trim().toLowerCase() === label.toLowerCase());"
+                + "if (hit) { hit.click(); out.sex = true; }}"
+                + "return JSON.stringify(out);})()";
     }
 
     private static String CLICK_SEX_JS(String sex) {
