@@ -49,6 +49,7 @@ public final class AutoCreator {
     private State state = State.IDLE;
     private long startedAt = 0;
     private int otpAttempts = 0;
+    private int steps = 0;
     private boolean triedMbasic = false;
     private boolean waitingFinish = false;
 
@@ -70,6 +71,7 @@ public final class AutoCreator {
         this.listener = listener;
         this.box = null;
         this.otpAttempts = 0;
+        this.steps = 0;
         this.triedMbasic = false;
         this.startedAt = System.currentTimeMillis();
         stage("creating temp mail...", false);
@@ -151,9 +153,9 @@ public final class AutoCreator {
             }
             JSONObject result = parse(value);
             String missing = result.optString("missing", "");
-            boolean critical = missing.contains("first") || missing.contains("last")
-                    || missing.contains("email") || missing.contains("password");
-            if (critical && !triedMbasic) {
+            boolean anyFilled = result.optJSONArray("filled") != null
+                    && result.optJSONArray("filled").length() > 0;
+            if (!anyFilled && !triedMbasic) {
                 triedMbasic = true;
                 state = State.LOADING;
                 waitingFinish = true;
@@ -161,7 +163,7 @@ public final class AutoCreator {
                 web.loadUrl(MBASIC_URL);
                 return;
             }
-            if (critical) {
+            if (!anyFilled) {
                 fail("form fields missing: " + missing);
                 return;
             }
@@ -244,7 +246,27 @@ public final class AutoCreator {
                 fail("form error: " + probe.optString("alert", ""));
                 return;
             }
+            if (probe.optBoolean("getStarted", false)) {
+                stage("opening signup", false);
+                web.evaluateJavascript(CLICK_GET_STARTED_JS, ignored -> {
+                    waitingFinish = true;
+                    main.postDelayed(() -> {
+                        if (alive.get() && state == State.SUBMITTED) {
+                            waitingFinish = false;
+                            checkState();
+                        }
+                    }, 3500);
+                });
+                return;
+            }
             if (state == State.SUBMITTED) {
+                boolean hasForm = probe.optBoolean("form", false);
+                if (hasForm && steps < 6) {
+                    steps++;
+                    stage("next step " + steps, false);
+                    fillForm();
+                    return;
+                }
                 stage("waiting for facebook", false);
                 main.postDelayed(this::checkState, 2500);
             }
@@ -432,9 +454,18 @@ public final class AutoCreator {
                     + "for (const node of document.querySelectorAll('[role=\"alert\"]')) {if (!vis(node)) continue; alertText += ' ' + ((node.innerText || node.textContent || '').trim());}"
                     + "alertText = alertText.trim().slice(0, 300).toLowerCase();"
                     + "const captcha = !!document.querySelector('iframe[src*=\"recaptcha\"], iframe[src*=\"hcaptcha\"], iframe[src*=\"arkose\"], iframe[src*=\"funcaptcha\"]');"
-                    + "return JSON.stringify({url: url, code: codeField, captcha: captcha,"
+                    + "const textInputs = [...document.querySelectorAll('input, select, textarea')].filter((e) => vis(e) && !e.disabled && !e.readOnly);"
+                    + "const form = textInputs.some((e) => {const t = (e.getAttribute('type') || '').toLowerCase(); return ['','text','email','tel','password','number','date','search'].includes(t) || e.tagName === 'SELECT';});"
+                    + "const hasPassword = [...document.querySelectorAll('input[type=\"password\"]')].some(vis);"
+                    + "const getStarted = !hasPassword && [...document.querySelectorAll('a, button, [role=\"button\"]')].some((e) => vis(e) && /get started/i.test((e.innerText || '').trim()));"
+                    + "return JSON.stringify({url: url, code: codeField, captcha: captcha, form: form, getStarted: getStarted,"
                     + "checkpoint: url.toLowerCase().includes('checkpoint') || body.includes('confirm your identity') || body.includes('upload a photo of yourself'),"
                     + "error: /error|valid|incorrect|wrong/.test(alertText), alert: alertText});})()";
+
+    private static final String CLICK_GET_STARTED_JS =
+            "(() => {const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);"
+                    + "const hit = [...document.querySelectorAll('a, button, [role=\"button\"]')].find((e) => vis(e) && /get started/i.test((e.innerText || '').trim()));"
+                    + "if (hit) { hit.scrollIntoView({block:'center'}); hit.click(); return true; } return false;})()";
 
     private static String FILL_OTP_JS(String code) {
         return "(() => {const digits = String(" + js(code) + ").replace(/\\D/g, '');"

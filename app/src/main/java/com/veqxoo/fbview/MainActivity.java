@@ -405,7 +405,12 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
         autoEmail.setText(getString(R.string.auto_email_pending));
         autoStage.setText(getString(R.string.auto_stage_idle));
         autoStatusChip.setText(R.string.auto_idle);
-        autoCreator.start(web, id, this);
+        CookieManager jar = CookieManager.getInstance();
+        jar.removeAllCookies(removed -> {
+            jar.flush();
+            web.clearCache(true);
+            autoCreator.start(web, id, this);
+        });
     }
 
     // ---------- AutoCreator.Listener ----------
@@ -446,7 +451,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
 
     @Override
     public void onFailed(String reason) {
-        autoStatusChip.setText("error");
+        autoStatusChip.setText(reason.length() > 28 ? reason.substring(0, 28) : reason);
         setStatus(reason, true);
     }
 
