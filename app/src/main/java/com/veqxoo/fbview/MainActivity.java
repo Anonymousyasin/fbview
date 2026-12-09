@@ -78,7 +78,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
     private TextView autoEmail;
     private TextView autoStage;
     private TextView autoRandomToggle;
-    private TextView autoRandom;
+    private TextView autoRandomButton;
     private TextView autoStatusChip;
 
     private AutoCreator autoCreator;
@@ -249,7 +249,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
         autoEmail = findViewById(R.id.autoEmail);
         autoStage = findViewById(R.id.autoStage);
         autoRandomToggle = findViewById(R.id.autoRandomToggle);
-        autoRandom = findViewById(R.id.autoRandom);
+        autoRandomButton = findViewById(R.id.autoRandom);
         autoStatusChip = findViewById(R.id.autoStatusChip);
     }
 
@@ -257,7 +257,7 @@ public class MainActivity extends Activity implements AutoCreator.Listener {
         findViewById(R.id.autoNewChip).setOnClickListener(v -> openAutoPanel());
         autoDim.setOnClickListener(v -> closeAutoPanel());
         findViewById(R.id.autoClose).setOnClickListener(v -> closeAutoPanel());
-        autoRandom.setOnClickListener(v -> {
+        autoRandomButton.setOnClickListener(v -> {
             fillFields(AutoIdentity.random());
             paintGender();
         });
