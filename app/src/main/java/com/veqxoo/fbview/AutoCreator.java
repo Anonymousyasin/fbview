@@ -161,21 +161,48 @@ public final class AutoCreator {
     }
 
     private void openGate() {
-        if (gateTries >= 3) {
+        if (gateTries >= 4) {
             fail("signup gate stuck");
             return;
         }
         gateTries++;
-        stage("opening signup " + gateTries, false);
-        web.evaluateJavascript(CLICK_GET_STARTED_JS, ignored -> {
-            waitingFinish = true;
-            main.postDelayed(() -> {
-                if (alive.get()) {
-                    waitingFinish = false;
-                    checkState();
+        if (gateTries == 1) {
+            stage("opening signup 1", false);
+            web.evaluateJavascript(CLICK_GET_STARTED_JS, value -> {
+                String href = "";
+                try {
+                    if (value != null && value.startsWith("\"")) {
+                        href = (String) new org.json.JSONTokener(value).nextValue();
+                    }
+                } catch (Exception ignored) {
                 }
-            }, 3500);
-        });
+                if (href.startsWith("http") && href.contains("facebook.com")) {
+                    waitingFinish = true;
+                    web.loadUrl(href);
+                } else {
+                    waitingFinish = true;
+                    main.postDelayed(() -> {
+                        if (alive.get()) {
+                            waitingFinish = false;
+                            checkState();
+                        }
+                    }, 3500);
+                }
+            });
+            return;
+        }
+        String url;
+        if (gateTries == 2) {
+            url = MBASIC_URL;
+        } else if (gateTries == 3) {
+            url = "https://m.facebook.com/reg/";
+        } else {
+            url = "https://www.facebook.com/reg/";
+        }
+        stage("opening signup " + gateTries, false);
+        waitingFinish = true;
+        state = State.LOADING;
+        web.loadUrl(url);
     }
 
     private void fillForm() {
@@ -490,7 +517,10 @@ public final class AutoCreator {
     private static final String CLICK_GET_STARTED_JS =
             "(() => {const vis = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);"
                     + "const hit = [...document.querySelectorAll('a, button, [role=\"button\"]')].find((e) => vis(e) && /get started/i.test((e.innerText || '').trim()));"
-                    + "if (hit) { hit.scrollIntoView({block:'center'}); hit.click(); return true; } return false;})()";
+                    + "if (!hit) return ''; hit.scrollIntoView({block:'center'});"
+                    + "const anchor = hit.closest('a') || hit;"
+                    + "if (anchor.tagName === 'A' && anchor.href) return anchor.href;"
+                    + "hit.click(); return '';})()";
 
     private static String FILL_OTP_JS(String code) {
         return "(() => {const digits = String(" + js(code) + ").replace(/\\D/g, '');"
